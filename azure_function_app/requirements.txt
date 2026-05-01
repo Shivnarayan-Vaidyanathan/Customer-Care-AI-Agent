@@ -1,0 +1,7 @@
+azure-functions
+python-dotenv
+azure-storage-blob
+azure-data-tables
+openai
+requests
+PyMuPDF

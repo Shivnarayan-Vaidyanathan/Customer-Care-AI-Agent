@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Powered Customer Care</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Added Marked.js for Markdown Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* Custom scrollbars for a clean look */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .chat-bg { background-color: #f8fafc; }
+        .dashed-box { border: 2px dashed #cbd5e1; transition: all 0.2s; }
+        .dashed-box:hover { border-color: #0d9488; background-color: #f0fdfa; }
+        
+        /* Pulse animation for the online dot */
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
+        }
+        .animate-pulse-dot { animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+        /* Custom Markdown Styling (Overrides Tailwind Reset) */
+        .markdown-content p { margin-bottom: 0.75em; }
+        .markdown-content p:last-child { margin-bottom: 0; }
+        .markdown-content h1, .markdown-content h2, .markdown-content h3 { font-weight: 600; color: #0f766e; margin-top: 1.2em; margin-bottom: 0.5em; }
+        .markdown-content h3 { font-size: 1.1em; }
+        .markdown-content ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 0.75em; }
+        .markdown-content ol { list-style-type: decimal; padding-left: 1.5em; margin-bottom: 0.75em; }
+        .markdown-content li { margin-bottom: 0.25em; }
+        .markdown-content li::marker { color: #0f766e; }
+        .markdown-content strong { font-weight: 700; color: #111827; }
+        .markdown-content code { background-color: #f1f5f9; padding: 0.1em 0.3em; border-radius: 0.2em; font-family: monospace; font-size: 0.9em; }
+    </style>
+</head>
+<body class="bg-gray-100 text-xs font-sans text-gray-800 p-4 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="text-center text-xl font-bold text-gray-700 mb-4 tracking-wide">
+        AI Powered Customer Care
+    </header>
+
+    <div class="max-w-7xl mx-auto w-full flex flex-col gap-4 flex-grow">
+        
+        <!-- TOP CONTAINER (Div 1: 30 / 70 Split) -->
+        <div class="flex flex-row gap-4 h-[55vh] min-h-[555px]">
+            
+            <!-- INGESTION PANEL (30%) -->
+            <!-- <div class="w-[30%] bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col">
+                <h2 class="font-semibold text-gray-600 mb-3 text-sm border-b pb-2"><i class="fa-solid fa-file-arrow-up mr-2 text-teal-600"></i>Document Ingestion</h2>
+                
+                <div class="flex-grow flex flex-col items-center justify-center">
+                    <label for="file-upload" class="dashed-box w-full py-8 rounded-lg flex flex-col items-center justify-center cursor-pointer mb-4">
+                        <i class="fa-solid fa-file-pdf text-3xl text-gray-400 mb-2"></i>
+                        <span class="text-gray-500 font-medium" id="file-name-display">Upload PDF/Document</span>
+                        <input id="file-upload" type="file" class="hidden" accept=".pdf,.doc,.docx,.txt" onchange="updateFileName(this)">
+                    </label>
+                    
+                    <button type="button" onclick="ingestFile()" class="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded shadow-sm w-full transition-colors">
+                        Ingest File
+                    </button>
+
+                    <div id="ingest-status" class="mt-4 text-center hidden w-full p-2 rounded bg-gray-50"></div>
+                </div>
+            </div> -->
+
+            <!-- CHATBOT PANEL (70%) -->
+            <div class="w-[100%] bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden relative">
+                <div class="bg-gray-50 border-b border-gray-200 px-4 py-3 flex justify-between items-center">
+                    <h2 class="font-semibold text-gray-600 text-sm"><i class="fa-solid fa-robot mr-2 text-teal-600"></i>RAG Assistant</h2>
+                    <!-- Updated Online Status with ID for JS targeting -->
+                    <span id="connection-status" class="text-[10px] text-green-700 bg-green-100 font-semibold px-2 py-0.5 rounded-full flex items-center gap-1.5 border border-green-200">
+                        <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse-dot"></span> Online
+                    </span>
+                </div>
+                
+                <!-- Chat History Window -->
+                <div id="chat-window" class="chat-bg flex-grow overflow-y-auto p-4 flex flex-col gap-3">
+                    <!-- Initial Greeting -->
+                    <div class="self-start max-w-[80%] flex flex-col">
+                        <div class="bg-white border border-gray-200 text-gray-700 p-3 rounded-lg rounded-tl-none shadow-sm leading-relaxed">
+                            Hello! I am your AI assistant. How can I help you today?<br>
+                            <span class="text-gray-400 italic text-[10px] mt-1 block">Tip: Include the word 'request', 'prompt', or 'query' in your message to trigger the RAG query card.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Input Area -->
+                <div class="border-t border-gray-200 p-3 bg-white flex gap-2 items-center">
+                    <input type="text" id="chat-input" placeholder="Type your message here..." class="flex-grow bg-gray-50 border border-gray-300 text-gray-800 rounded px-3 py-2 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500" onkeypress="handleChatKeyPress(event)">
+                    <button type="button" onclick="sendChatMessage()" class="bg-teal-600 hover:bg-teal-700 text-white w-9 h-9 flex items-center justify-center rounded transition-colors shadow-sm">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM CONTAINER (Div 2: 100%) -->
+        <div class="w-full bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col h-[35vh] min-h-[350px]">
+            <div class="flex justify-between items-center border-b pb-2 mb-3">
+                <h2 class="font-semibold text-gray-600 text-sm"><i class="fa-solid fa-clock-rotate-left mr-2 text-teal-600"></i>Search Ticket History</h2>
+                
+                <!-- Search Bar -->
+                <div class="flex gap-2">
+                    <input type="text" id="search-ticket-id" placeholder="Ticket ID (Optional)" class="border border-gray-300 rounded px-2 py-1 w-32 focus:outline-none focus:border-teal-500">
+                    <input type="text" id="search-keyword" placeholder="Keyword in Prompt (Optional)" class="border border-gray-300 rounded px-2 py-1 w-48 focus:outline-none focus:border-teal-500">
+                    <button type="button" onclick="searchHistory()" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1 rounded shadow-sm flex items-center gap-1 transition-colors">
+                        <i class="fa-solid fa-magnifying-glass"></i> Search
+                    </button>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="flex-grow overflow-auto border border-gray-200 rounded relative">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-gray-50 sticky top-0 border-b border-gray-200 shadow-sm z-10">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold text-gray-600">Ticket ID</th>
+                            <th class="px-3 py-2 font-semibold text-gray-600 w-1/4">Prompt</th>
+                            <th class="px-3 py-2 font-semibold text-gray-600 w-1/2">Response</th>
+                            <th class="px-3 py-2 font-semibold text-gray-600 text-center">Feedback</th>
+                            <th class="px-3 py-2 font-semibold text-gray-600 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-gray-100">
+                        <tr>
+                            <td colspan="5" class="px-3 py-6 text-center text-gray-400 italic">Click search to load ticket history...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        // Helper to set application status to offline visually
+        function setOfflineStatus() {
+            const statusSpan = document.getElementById('connection-status');
+            if (statusSpan) {
+                statusSpan.className = "text-[10px] text-red-700 bg-red-100 font-semibold px-2 py-0.5 rounded-full flex items-center gap-1.5 border border-red-200";
+                statusSpan.innerHTML = '<span class="w-1.5 h-1.5 bg-red-500 rounded-full"></span> Offline';
+            }
+        }
+
+        // --- 1. INGESTION LOGIC ---
+        function updateFileName(input) {
+            const display = document.getElementById('file-name-display');
+            if (input.files && input.files.length > 0) {
+                display.innerHTML = `<span class="text-teal-600 font-semibold">${input.files[0].name}</span>`;
+            } else {
+                display.innerText = "Upload PDF/Document";
+            }
+        }
+
+        async function ingestFile() {
+            const input = document.getElementById('file-upload');
+            const statusBox = document.getElementById('ingest-status');
+            
+            if (!input.files || input.files.length === 0) {
+                showStatus(statusBox, "Please select a file first.", "text-red-600 bg-red-50 border border-red-200");
+                return;
+            }
+
+            statusBox.className = "mt-4 text-center w-full p-2 rounded text-gray-600 bg-gray-100 block";
+            statusBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Uploading...';
+
+            try {
+                const formData = new FormData();
+                formData.append('file', input.files[0]);
+
+                const response = await fetch(`${API_BASE}/ingest`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    showStatus(statusBox, "✔ Ingestion successful", "text-green-700 bg-green-50 border border-green-200 font-semibold");
+                } else {
+                    throw new Error("Server returned " + response.status);
+                }
+            } catch (error) {
+                console.error("API Call Failed:", error);
+                setOfflineStatus();
+                showStatus(statusBox, "✖ Something went wrong. Could not connect to server.", "text-red-700 bg-red-50 border border-red-200 font-semibold");
+            }
+        }
+
+        function showStatus(element, text, classes) {
+            element.className = `mt-4 text-center w-full p-2 rounded block ${classes}`;
+            element.innerHTML = text;
+        }
+
+        // --- 2. CHATBOT LOGIC ---
+        const chatWindow = document.getElementById('chat-window');
+
+        function handleChatKeyPress(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault(); 
+                sendChatMessage();
+            }
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Render User Message (Right Side)
+            appendMessage('user', text);
+            input.value = '';
+
+            const triggerWords = /request|prompt|query/i;
+            
+            setTimeout(() => {
+                if (triggerWords.test(text)) {
+                    appendAdaptiveCard();
+                } else {
+                    renderAIResponseWithFeedback("I understand. If you need to search the database, try typing 'create a request' or 'query'.", false);
+                }
+            }, 500);
+        }
+
+        function appendMessage(sender, content) {
+            const div = document.createElement('div');
+            div.className = `max-w-[80%] flex flex-col ${sender === 'user' ? 'self-end' : 'self-start'}`;
+            
+            const bubble = document.createElement('div');
+            bubble.className = sender === 'user' 
+                ? 'bg-teal-600 text-white p-3 rounded-lg rounded-tr-none shadow-sm leading-relaxed'
+                : 'bg-white border border-gray-200 text-gray-700 p-3 rounded-lg rounded-tl-none shadow-sm leading-relaxed';
+            
+            bubble.innerHTML = content;
+            div.appendChild(bubble);
+            chatWindow.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        function appendAdaptiveCard() {
+            const cardId = Date.now();
+            const div = document.createElement('div');
+            div.className = `max-w-[80%] flex flex-col self-end mt-1`;
+            
+            const cardHtml = `
+                <div class="bg-white border border-gray-200 text-gray-800 rounded-lg rounded-tr-none p-3 shadow-sm w-[280px] text-left">
+                    <div class="font-semibold text-teal-700 mb-2 border-b border-gray-200 pb-1">
+                        <i class="fa-solid fa-magnifying-glass-chart mr-1"></i> RAG Query Input
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <div>
+                            <label class="text-[10px] font-semibold text-gray-500 uppercase block mb-1">Ticket ID</label>
+                            <input type="text" id="card-ticket-${cardId}" placeholder="e.g. TCK789" class="w-full text-xs p-1.5 border border-gray-300 rounded focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-semibold text-gray-500 uppercase block mb-1">Prompt</label>
+                            <textarea id="card-prompt-${cardId}" placeholder="What are the common failure modes?" rows="2" class="w-full text-xs p-1.5 border border-gray-300 rounded focus:outline-none focus:border-teal-500 resize-none"></textarea>
+                        </div>
+                        <button type="button" onclick="submitAdaptiveCard(this, ${cardId})" class="w-full bg-teal-600 hover:bg-teal-700 text-white px-2 py-1.5 rounded font-medium mt-1 transition-colors">
+                            Generate Response
+                        </button>
+                    </div>
+                </div>
+            `;
+            div.innerHTML = cardHtml;
+            chatWindow.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        async function submitAdaptiveCard(btn, cardId) {
+            const ticketInput = document.getElementById(`card-ticket-${cardId}`);
+            const promptInput = document.getElementById(`card-prompt-${cardId}`);
+            
+            const ticketid = ticketInput.value.trim();
+            const prompt = promptInput.value.trim();
+
+            if (!ticketid || !prompt) {
+                alert("Please fill in both Ticket ID and Prompt.");
+                return;
+            }
+
+            ticketInput.disabled = true;
+            promptInput.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Generating...';
+            btn.disabled = true;
+            btn.className = "w-full bg-gray-400 text-white px-2 py-1.5 rounded font-medium mt-1 cursor-not-allowed";
+
+            try {
+                const response = await fetch(`${API_BASE}/queryTicketResponse`, {
+                    method: 'POST',
+                    headers: { 'accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ticketid: ticketid, prompt: prompt })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    renderAIResponseWithFeedback(data.generated_answer);
+                    btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i>Generated';
+                    btn.className = "w-full bg-green-600 text-white px-2 py-1.5 rounded font-medium mt-1 cursor-default";
+                } else {
+                    throw new Error("API Error");
+                }
+            } catch (error) {
+                console.error("API Call Failed:", error);
+                setOfflineStatus();
+                renderAIResponseWithFeedback("✖ Something went wrong. Could not connect to the server or retrieve response.", false);
+                btn.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i>Failed';
+                btn.className = "w-full bg-red-600 text-white px-2 py-1.5 rounded font-medium mt-1 cursor-default";
+            }
+        }
+
+        // Animated AI Response Rendering (Now with Markdown & Cleanup support!)
+        function renderAIResponseWithFeedback(rawAiResponse, showIcons = true) {
+            // 1. Clean up the backend formatting artifacts
+            const cleanResponse = rawAiResponse
+                .replace(/--- RESPONSE START ---\n?/g, '')
+                .replace(/\n?--- RESPONSE END ---/g, '')
+                .trim();
+
+            const div = document.createElement('div');
+            div.className = `max-w-[85%] flex flex-col self-start`;
+            
+            const bubble = document.createElement('div');
+            // Check if it's an error message to style slightly differently
+            if (!showIcons && cleanResponse.includes("Something went wrong")) {
+                bubble.className = 'bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg rounded-tl-none shadow-sm mb-1 leading-relaxed min-h-[36px] markdown-content';
+            } else {
+                bubble.className = 'bg-white border border-gray-200 text-gray-700 p-4 rounded-lg rounded-tl-none shadow-sm mb-1 leading-relaxed min-h-[36px] markdown-content';
+            }
+            
+            div.appendChild(bubble);
+
+            const iconsDiv = document.createElement('div');
+            iconsDiv.className = 'flex gap-3 text-gray-400 text-sm ml-1 opacity-0 transition-opacity duration-500'; 
+            
+            // Build icons and safely attach event listeners to avoid string escaping issues with newlines/quotes
+            iconsDiv.innerHTML = `
+                <button type="button" class="btn-good hover:text-teal-600 transition-colors" title="Good Response"><i class="fa-solid fa-thumbs-up"></i></button>
+                <button type="button" class="btn-bad hover:text-red-500 transition-colors" title="Bad Response"><i class="fa-solid fa-thumbs-down"></i></button>
+                <button type="button" class="btn-copy hover:text-blue-500 transition-colors ml-1" title="Copy"><i class="fa-regular fa-copy"></i></button>
+                <span class="feedback-msg text-[10px] font-medium ml-2 text-teal-600 opacity-0 transition-opacity flex items-center"></span>
+            `;
+            
+            // Pass rawAiResponse to backend so it perfectly matches the database record!
+            iconsDiv.querySelector('.btn-good').onclick = function() { sendFeedback(this, rawAiResponse, 'good'); };
+            iconsDiv.querySelector('.btn-bad').onclick = function() { sendFeedback(this, rawAiResponse, 'bad'); };
+            iconsDiv.querySelector('.btn-copy').onclick = function() { copyToClipboard(this, cleanResponse); };
+            
+            if(showIcons) div.appendChild(iconsDiv);
+            chatWindow.appendChild(div);
+            
+            // Animation Typewriter Logic for Markdown
+            // Split by words/spaces to keep markdown syntax like \n intact during typing
+            const tokens = cleanResponse.match(/(\s+|[^\s]+)/g) || [];
+            let i = 0;
+            let buffer = ''; 
+
+            function typeWord() {
+                if (i < tokens.length) {
+                    buffer += tokens[i];
+                    // Safely parse Markdown to HTML on every tick
+                    bubble.innerHTML = marked.parse(buffer);
+                    chatWindow.scrollTop = chatWindow.scrollHeight; 
+                    i++;
+                    setTimeout(typeWord, 15); // Faster to accommodate larger markdown strings
+                } else {
+                    if(showIcons) iconsDiv.classList.remove('opacity-0');
+                }
+            }
+            typeWord();
+        }
+
+        async function sendFeedback(btn, aiResponse, feedbackType) {
+            const container = btn.parentElement;
+            const buttons = container.querySelectorAll('button');
+            const msgSpan = container.querySelector('.feedback-msg');
+
+            msgSpan.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Saving...';
+            msgSpan.className = "feedback-msg text-[10px] font-medium ml-2 text-teal-600 transition-opacity flex items-center";
+
+            try {
+                const response = await fetch(`${API_BASE}/updateFeedback`, {
+                    method: 'POST',
+                    headers: { 'accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ai_response: aiResponse, feedback: feedbackType })
+                });
+
+                if (response.ok) {
+                    processFeedbackUI(btn, buttons, msgSpan, feedbackType);
+                } else {
+                    throw new Error("Update failed");
+                }
+            } catch (error) {
+                console.error("Feedback API failed:", error);
+                setOfflineStatus();
+                msgSpan.className = "feedback-msg text-[10px] font-medium ml-2 text-red-500 transition-opacity flex items-center";
+                msgSpan.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> Failed to save';
+                setTimeout(() => msgSpan.classList.add('opacity-0'), 3000);
+            }
+        }
+
+        function processFeedbackUI(btn, buttons, msgSpan, type) {
+            buttons[0].className = "text-gray-400 hover:text-teal-600 transition-colors cursor-not-allowed";
+            buttons[1].className = "text-gray-400 hover:text-red-500 transition-colors cursor-not-allowed";
+            buttons[0].disabled = true;
+            buttons[1].disabled = true;
+
+            if (type === 'good') {
+                buttons[0].classList.replace('text-gray-400', 'text-teal-600');
+            } else {
+                buttons[1].classList.replace('text-gray-400', 'text-red-500');
+            }
+
+            msgSpan.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Recorded';
+            setTimeout(() => msgSpan.classList.add('opacity-0'), 2500);
+        }
+
+        function copyToClipboard(btn, text) {
+            navigator.clipboard.writeText(text).then(() => {
+                const icon = btn.querySelector('i');
+                icon.className = 'fa-solid fa-check text-green-500';
+                setTimeout(() => icon.className = 'fa-regular fa-copy', 1500);
+            }).catch(() => {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    const icon = btn.querySelector('i');
+                    icon.className = 'fa-solid fa-check text-green-500';
+                    setTimeout(() => icon.className = 'fa-regular fa-copy', 1500);
+                } catch (err) {
+                    console.error('Copy failed', err);
+                }
+                document.body.removeChild(textArea);
+            });
+        }
+
+        // --- 3. SEARCH TICKET HISTORY LOGIC ---
+        async function searchHistory() {
+            const ticketid = document.getElementById('search-ticket-id').value.trim();
+            const keyword = document.getElementById('search-keyword').value.trim();
+            const tbody = document.getElementById('history-table-body');
+            
+            tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-6 text-center text-teal-600"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Searching...</td></tr>';
+
+            try {
+                const response = await fetch(`${API_BASE}/searchTicketHistory`, {
+                    method: 'POST',
+                    headers: { 'accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ticketid: ticketid, keyword: keyword })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    renderTable(data, tbody);
+                } else {
+                    throw new Error("Search failed");
+                }
+            } catch (error) {
+                console.error("Search API failed:", error);
+                setOfflineStatus();
+                tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-6 text-center text-red-600 bg-red-50 font-medium"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Something went wrong. Could not connect to the server or retrieve history.</td></tr>';
+            }
+        }
+
+        function renderTable(data, tbody) {
+            tbody.innerHTML = '';
+            
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-6 text-center text-gray-500">No records found.</td></tr>';
+                return;
+            }
+
+            data.forEach(row => {
+                let feedbackHtml = '<span class="text-gray-400">-</span>';
+                if (row.feedback === 'good') feedbackHtml = '<span class="bg-green-100 text-green-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">Good</span>';
+                if (row.feedback === 'bad') feedbackHtml = '<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">Bad</span>';
+
+                // Strip the ugly --- RESPONSE --- backend markers for the table too
+                let cleanResponse = (row.response || '')
+                    .replace(/--- RESPONSE START ---\n?/g, '')
+                    .replace(/\n?--- RESPONSE END ---/g, '')
+                    .trim();
+
+                // Parse the response markdown to look clean in the table cells
+                let responseHtml = typeof marked !== 'undefined' ? marked.parse(cleanResponse) : cleanResponse;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-3 py-3 align-top font-medium text-teal-700">${row.ticketid || 'N/A'}</td>
+                    <td class="px-3 py-3 align-top text-gray-800 whitespace-normal leading-relaxed">${row.prompt || ''}</td>
+                    <!-- Markdown styling applied to the table cell -->
+                    <td class="px-3 py-3 align-top text-gray-600 whitespace-normal leading-relaxed min-w-[300px] markdown-content text-[11px]">${responseHtml}</td>
+                    <td class="px-3 py-3 align-top text-center">${feedbackHtml}</td>
+                    <td class="px-3 py-3 align-top text-center text-gray-400">
+                        <button type="button" class="hover:text-teal-600 mx-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button type="button" class="hover:text-red-500 mx-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>
